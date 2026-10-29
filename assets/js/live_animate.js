@@ -338,6 +338,34 @@ const LiveAnimateHook = {
       this._layoutEntry = LiveAnimate._trackLayout(this.el);
     }
 
+    // `once`: play the entrance at most once per scope, then skip it on later
+    // mounts. The fix for persistent nav chrome (sidebars/top bars) whose entrance
+    // would otherwise replay on every cross-LiveView navigation or full page
+    // reload — a different lifecycle from reconnect (see the note after updated()),
+    // where the DOM node survives and mounted() never re-runs.
+    //
+    // Placed BEFORE the stagger block on purpose: a skipped entrance must NOT
+    // consume a stagger index (_nextStaggerIndex below), or fresh siblings would
+    // inherit the wrong cascade delay. FLIP tracking above still runs — layout
+    // animations are orthogonal to `once`.
+    const animOnce = (this.config.animate || {}).once; // false | "page" | "session" | "forever"
+    if (animOnce) {
+      const onceKey = `lm-once:${this.config.animate.remember_as || this.el.id}`;
+      if (LiveAnimate._onceSeen(animOnce, onceKey)) {
+        // Already played. The element renders at its natural DOM state, which IS
+        // the entrance's rest state — <.motion> emits no hidden style server-side;
+        // the hidden start frame is applied purely by WAAPI (fill:"both"). So
+        // "snap to rest" is literally "don't start the animation": nothing to
+        // apply. Still wire exit + gestures (event-driven; never replayed).
+        this._setupExit();
+        this._setupEvents();
+        return;
+      }
+      // Mark on entrance START (not finish): an entrance interrupted by a fast
+      // second navigation still counts as seen — matches intent.
+      LiveAnimate._markOnce(animOnce, onceKey);
+    }
+
     // Compute stagger delay from this element's position within its *mount
     // batch* — the set of elements added in the same LiveView patch — NOT its
     // absolute sibling index. Absolute index breaks stream append: a node
@@ -1279,6 +1307,46 @@ const LiveAnimate = {
       queueMicrotask(() => { this._staggerBatchScheduled = false; });
     }
     return this._staggerIndex++;
+  },
+
+  // `once` persistence. A played entrance records a flag so a later remount can
+  // skip replaying it. Scope picks where the flag lives (and thus how long it
+  // survives): "page" → in-memory (this document only), "session" →
+  // sessionStorage (across reloads in this tab), "forever" → localStorage.
+  // Storage access is wrapped: private-mode / disabled / quota-exceeded degrades
+  // to "animate every time" — never throws, never blocks the entrance.
+  _onceSeenPage: new Set(),
+  _onceStore(scope) {
+    try {
+      if (scope === "session") return window.sessionStorage;
+      if (scope === "forever") return window.localStorage;
+    } catch (_e) {
+      // Accessing the storage object itself can throw (sandboxed iframes).
+    }
+    return null;
+  },
+  _onceSeen(scope, key) {
+    if (scope === "page") return this._onceSeenPage.has(key);
+    const store = this._onceStore(scope);
+    if (!store) return false; // no storage → treat as never seen (animate)
+    try {
+      return store.getItem(key) === "1";
+    } catch (_e) {
+      return false;
+    }
+  },
+  _markOnce(scope, key) {
+    if (scope === "page") {
+      this._onceSeenPage.add(key);
+      return;
+    }
+    const store = this._onceStore(scope);
+    if (!store) return;
+    try {
+      store.setItem(key, "1");
+    } catch (_e) {
+      // Quota / disabled — fine, the entrance just replays next time.
+    }
   },
 
   // Store page-absolute coords (viewport + scroll) so scroll drift

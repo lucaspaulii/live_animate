@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.1.4
+
+### Added
+
+- **`once` — entrance animations that don't replay on remount.** A `<.motion>`
+  entrance (`animate`) runs in the hook's `mounted()`, so it replays whenever the
+  element remounts — which persistent nav chrome (sidebars, top bars) does far more
+  often than "first paint": a cross-LiveView navigation can tear down and re-add the
+  hook element, and without a shared `live_session` a `<.link navigate>` is a full
+  page reload that re-initializes every hook. The result was a staggered sidebar
+  re-running its cascade on every click. Add `once` to play the entrance at most once
+  per scope, then snap straight to the rest state on later mounts:
+
+  - `once` (or `once={true}`) defaults to `:session` (`sessionStorage`; survives full
+    reloads within the tab — the right choice for nav chrome).
+  - `once={:page}` keeps an in-memory flag (replays after a full reload);
+    `once={:forever}` uses `localStorage` (plays once ever, e.g. a one-time onboarding
+    flourish).
+  - `remember_as` pins the "already played" flag to a stable key when the element `id`
+    is derived from volatile data, or shares one flag across elements/pages.
+
+  `once` only affects the `animate` entrance — gesture animations
+  (`hover`/`tap`/`drag`) are event-driven and never had this problem. It's orthogonal
+  to `prefers-reduced-motion`, leaves stagger indexing correct for the items that do
+  animate, and degrades to "animate every time" where storage is unavailable (private
+  mode) rather than throwing.
+
 ## 0.1.3
 
 ### Fixed

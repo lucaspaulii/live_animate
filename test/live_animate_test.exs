@@ -357,6 +357,117 @@ defmodule LiveAnimateTest do
     assert config["respect_motion"] == true
   end
 
+  # ── once / remember_as ──
+
+  test "once boolean shorthand folds :session into the animate config" do
+    assigns = %{}
+
+    config =
+      decode_config(
+        rendered_to_string(~H"""
+        <LiveAnimate.motion id="sb" animate="slide-right" once>x</LiveAnimate.motion>
+        """)
+      )
+
+    assert config["animate"]["once"] == "session"
+    assert config["animate"]["action"] == "slide-right"
+  end
+
+  test "once explicit scope atoms pass through as strings" do
+    for scope <- [:page, :session, :forever] do
+      assigns = %{scope: scope}
+
+      config =
+        decode_config(
+          rendered_to_string(~H"""
+          <LiveAnimate.motion id="sb" animate="slide-right" once={@scope}>x</LiveAnimate.motion>
+          """)
+        )
+
+      assert config["animate"]["once"] == Atom.to_string(scope)
+    end
+  end
+
+  test "once inside the animate map is normalized (true -> session)" do
+    assigns = %{}
+
+    config =
+      decode_config(
+        rendered_to_string(~H"""
+        <LiveAnimate.motion id="sb" animate={%{action: "slide-right", once: true}}>
+          x
+        </LiveAnimate.motion>
+        """)
+      )
+
+    assert config["animate"]["once"] == "session"
+  end
+
+  test "remember_as overrides the once flag identity" do
+    assigns = %{}
+
+    config =
+      decode_config(
+        rendered_to_string(~H"""
+        <LiveAnimate.motion id="sidebar-home" animate="slide-right" once remember_as="sidebar-nav">
+          x
+        </LiveAnimate.motion>
+        """)
+      )
+
+    assert config["animate"]["remember_as"] == "sidebar-nav"
+    assert config["animate"]["once"] == "session"
+  end
+
+  test "once without an animate entrance is a no-op (nothing to attach to)" do
+    assigns = %{}
+
+    config =
+      decode_config(
+        rendered_to_string(~H"""
+        <LiveAnimate.motion id="sb" hover="scale-up" once>x</LiveAnimate.motion>
+        """)
+      )
+
+    refute Map.has_key?(config, "animate")
+    assert Map.has_key?(config, "hover")
+  end
+
+  test "once is a no-op when a scroll/viewport trigger overrides the mount entrance" do
+    assigns = %{}
+
+    # in_view (and scroll) gate the mount entrance off, so `once` has nothing to
+    # govern — it must not be serialized, even the map-form key.
+    for html <- [
+          rendered_to_string(~H"""
+          <LiveAnimate.motion id="iv" animate="fade" in_view="slide-up" once>x</LiveAnimate.motion>
+          """),
+          rendered_to_string(~H"""
+          <LiveAnimate.motion id="sc" animate={%{action: "fade", once: :session}} scroll="fade">
+            x
+          </LiveAnimate.motion>
+          """)
+        ] do
+      config = decode_config(html)
+      refute Map.has_key?(config["animate"], "once")
+      refute Map.has_key?(config["animate"], "remember_as")
+    end
+  end
+
+  test "omitting once leaves no once key in the animate config" do
+    assigns = %{}
+
+    config =
+      decode_config(
+        rendered_to_string(~H"""
+        <LiveAnimate.motion id="sb" animate="slide-right">x</LiveAnimate.motion>
+        """)
+      )
+
+    refute Map.has_key?(config["animate"], "once")
+    refute Map.has_key?(config["animate"], "remember_as")
+  end
+
   # ── Exit with boolean (bare attribute) ──
 
   test "exit as bare attribute produces enabled config" do

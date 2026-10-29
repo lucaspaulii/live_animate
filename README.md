@@ -117,6 +117,64 @@ end
 
 ![Page transitions — full-page View Transitions driven by @transition](https://raw.githubusercontent.com/lucaspaulii/live_animate/main/docs/page-transitions.gif)
 
+## Persistent elements & navigation (`once`)
+
+Entrance animations (`animate`) run when the element **mounts**. That's right for content
+that mounts intentionally — but persistent chrome (sidebars, top bars, footers) can *remount*
+far more often than it first appears:
+
+- Navigating to a different LiveView re-renders the live layout; depending on how the DOM
+  diffs, a `phx-hook` element can be torn down and re-added, re-firing its entrance.
+- If your routes aren't wrapped in a shared `live_session`, a `<.link navigate>` across
+  LiveViews is a **full page reload** — every hook re-initializes, so *every* mount entrance
+  replays on *every* navigation.
+
+The result: a sidebar with a staggered `slide-right` entrance re-runs its cascade on every
+click. Add `once` to play the entrance **at most once per scope**, then snap straight to the
+rest state on later mounts.
+
+**Without `once`** — the cascade replays on every navigation:
+
+```heex
+<nav>
+  <.motion :for={item <- @nav} id={"nav-#{item.id}"} animate="slide-right" stagger={60}>
+    <.link navigate={item.path}>{item.label}</.link>
+  </.motion>
+</nav>
+```
+
+**With `once`** — plays once when you first land, then stays put as you navigate:
+
+```heex
+<nav>
+  <.motion :for={item <- @nav} id={"nav-#{item.id}"} animate="slide-right" stagger={60} once>
+    <.link navigate={item.path}>{item.label}</.link>
+  </.motion>
+</nav>
+```
+
+`once` (or `once={true}`) defaults to the `:session` scope. Pick a scope explicitly when you
+need different persistence:
+
+| Scope | Stored in | Survives full reload? | Survives new tab/session? |
+|---|---|---|---|
+| `once={:page}` | in-memory | ❌ | ❌ |
+| `once` / `once={:session}` | `sessionStorage` | ✅ | ❌ |
+| `once={:forever}` | `localStorage` | ✅ | ✅ (plays once, ever) |
+
+The "already played" flag defaults to the element `id`. When the `id` is derived from volatile
+data — or you want several elements to share one flag — pin it with `remember_as`:
+
+```heex
+<.motion id={"sidebar-#{@menu.name}"} animate="slide-right" once remember_as="sidebar-nav" />
+```
+
+Notes: `once` governs the `animate` **mount entrance** only. It's a no-op where there's nothing
+to gate — gesture animations (`hover`/`tap`/`drag`) are event-driven and never replayed, and a
+scroll/viewport trigger (`in_view`/`scroll`) drives its own animation instead of the mount. It's
+orthogonal to `prefers-reduced-motion`, and degrades gracefully where storage is unavailable
+(private mode) by simply animating every time.
+
 ## Available presets
 
 | Preset | Type | Description |

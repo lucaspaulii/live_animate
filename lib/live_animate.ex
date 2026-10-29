@@ -447,6 +447,40 @@ defmodule LiveAnimate do
   attr(:layout, :boolean, default: false)
   attr(:stagger, :float, default: 0.0)
 
+  attr(:once, :any,
+    default: nil,
+    doc: """
+    Play the `animate` entrance at most once per scope, then skip it (snap to the
+    rest state) on later mounts — the fix for persistent nav chrome (sidebars, top
+    bars) whose entrance would otherwise replay on every cross-LiveView navigation
+    or full page reload. Gesture animations (`hover`/`tap`/`drag`) never had this
+    problem and are unaffected.
+
+    Accepts a boolean or a scope atom. `true` → `:session`. Scopes:
+
+    * `:page` — in-memory for the current document; replays after a full reload.
+    * `:session` — `sessionStorage`; survives reloads within the tab (**default for
+      `once: true`**, the right choice for nav chrome).
+    * `:forever` — `localStorage`; plays once ever, across sessions (one-time
+      onboarding flourish).
+
+    Orthogonal to `prefers-reduced-motion`. Applies to the `animate` *mount
+    entrance* only — it's a no-op (never serialized) when there is no `animate`, or
+    when a scroll/viewport trigger (`in_view`/`scroll`) drives the animation instead
+    of the mount. See also `remember_as`.
+    """
+  )
+
+  attr(:remember_as, :string,
+    default: nil,
+    doc: """
+    Stable identity for the `once` flag. Defaults to the element `id`. Set this
+    when the `id` is derived from volatile data (e.g. `id={"sidebar-\#{@name}"}`) so
+    the "already played" flag stays stable, or to share one flag across several
+    elements/pages. No effect unless `once` is set.
+    """
+  )
+
   attr(:respect_motion, :boolean,
     default: nil,
     doc: """
@@ -517,6 +551,7 @@ defmodule LiveAnimate do
       |> Map.put(:layout, assigns.layout)
       |> Map.put(:stagger, assigns.stagger)
       |> maybe_put_respect_motion(assigns.respect_motion)
+      |> maybe_put_once(assigns)
 
     assigns =
       assign(assigns, :lm_config, config |> Jason.encode!())
@@ -558,6 +593,57 @@ defmodule LiveAnimate do
   # so an omitted attr leaves it out of the config and the JS global default applies.
   defp maybe_put_respect_motion(config, nil), do: config
   defp maybe_put_respect_motion(config, value), do: Map.put(config, :respect_motion, value)
+
+  # Fold `once`/`remember_as` into the `animate` submap so the JS contract stays
+  # "entrance config lives under `animate`". `once` only governs the entrance, so
+  # with no `animate` there's nothing to attach to (gestures don't replay). Both
+  # surfaces are supported: the top-level attrs (`once`/`remember_as`) and the
+  # map form (`animate={%{once: :session, ...}}`); the map form wins when both are
+  # given. Any raw `:once` carried through the extra-key merge is re-normalized
+  # here so `once: true` inside the map still becomes `"session"`.
+  defp maybe_put_once(config, assigns) do
+    case Map.get(config, :animate) do
+      nil ->
+        config
+
+      animate ->
+        # Strip any raw once/remember_as carried through the map-form extra-merge,
+        # so the no-op branches below can't accidentally leave one behind.
+        cleaned = Map.drop(animate, [:once, :remember_as])
+
+        # `once` governs the `animate` *mount entrance* only. It's a no-op when a
+        # scroll/viewport trigger (`in_view`/`scroll`) is present, because that
+        # trigger — not the mount — drives the animation (the JS gates the entrance
+        # off when either is set). Keep the cleaned animate and attach nothing, so
+        # `once` is never serialized where it can't apply. (Gesture-only elements
+        # have no `animate` and are handled by the nil clause above.)
+        if Map.has_key?(config, :in_view) or Map.has_key?(config, :scroll) do
+          Map.put(config, :animate, cleaned)
+        else
+          raw_once =
+            if Map.has_key?(animate, :once), do: Map.get(animate, :once), else: assigns.once
+
+          animate =
+            cleaned
+            |> put_unless_nil(:once, normalize_once(raw_once))
+            |> put_unless_nil(:remember_as, assigns.remember_as || Map.get(animate, :remember_as))
+
+          Map.put(config, :animate, animate)
+        end
+    end
+  end
+
+  # Normalize a `once` value to a storage-scope string, or nil (off). `true` and any
+  # other truthy-but-unrecognized value default to the recommended `"session"` scope
+  # rather than silently disabling — a typo degrades to the safe default, never off.
+  defp normalize_once(nil), do: nil
+  defp normalize_once(false), do: nil
+  defp normalize_once(scope) when scope in [:page, :session, :forever], do: Atom.to_string(scope)
+  defp normalize_once(scope) when scope in ["page", "session", "forever"], do: scope
+  defp normalize_once(_truthy), do: "session"
+
+  defp put_unless_nil(map, _key, nil), do: map
+  defp put_unless_nil(map, key, value), do: Map.put(map, key, value)
 
   # Build the inline `view-transition-name` style for an explicit `name`, or nil
   # when no name is given / nothing usable survives sanitizing. Guarding on nil
