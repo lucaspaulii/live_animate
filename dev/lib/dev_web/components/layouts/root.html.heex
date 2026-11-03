@@ -4,9 +4,37 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="csrf-token" content={get_csrf_token()} />
-    <.live_title default="DevWeb.App" suffix=" · Phoenix Framework">
+    <%!-- `live_title` always wraps {prefix}{content|default}{suffix}, so a suffix
+          would also append to the home's default. We want the home to read exactly
+          "Live Animate", so no suffix; pages that set page_title show that title. --%>
+    <.live_title default="Live Animate">
       {assigns[:page_title]}
     </.live_title>
+
+    <link rel="icon" href={~p"/favicon.ico"} sizes="48x48" />
+    <link rel="icon" href={~p"/images/liveanimate-icon.png"} type="image/png" sizes="any" />
+    <link rel="apple-touch-icon" href={~p"/images/liveanimate-icon.png"} />
+
+    <meta
+      name="description"
+      content="Declarative, high-performance animations for Phoenix LiveView — springs, gestures, scroll triggers, exit & page transitions. Zero JavaScript dependencies."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={url(~p"/")} />
+    <meta property="og:title" content="Live Animate" />
+    <meta
+      property="og:description"
+      content="Declarative, high-performance animations for Phoenix LiveView — springs, gestures, scroll triggers, exit & page transitions. Zero JavaScript dependencies."
+    />
+    <meta property="og:image" content={url(~p"/images/liveanimate-og.png")} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Live Animate" />
+    <meta
+      name="twitter:description"
+      content="Declarative, high-performance animations for Phoenix LiveView — springs, gestures, scroll triggers, exit & page transitions. Zero JavaScript dependencies."
+    />
+    <meta name="twitter:image" content={url(~p"/images/liveanimate-og.png")} />
+
     <link phx-track-static rel="stylesheet" href={~p"/assets/css/app.css"} />
     <script defer phx-track-static type="text/javascript" src={~p"/assets/js/app.js"}>
     </script>
