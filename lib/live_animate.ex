@@ -8,7 +8,7 @@ defmodule LiveAnimate do
   Animations run on the browser's Web Animations API (WAAPI) for GPU-accelerated
   performance, while the Elixir side stays purely declarative.
 
-  See it in action: [live demo](https://live-animate-demo.fly.dev).
+  See it in action: [live demo](https://liveanimate.fly.dev).
 
   ## Setup
 

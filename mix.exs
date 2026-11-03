@@ -3,7 +3,7 @@ defmodule LiveAnimate.MixProject do
 
   @version "0.1.4"
   @source_url "https://github.com/lucaspaulii/live_animate"
-  @demo_url "https://live-animate-demo.fly.dev"
+  @demo_url "https://liveanimate.fly.dev"
 
   def project do
     [

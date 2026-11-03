@@ -2,7 +2,7 @@
 
 **Declarative UI animations for Phoenix LiveView — entrance/exit, gestures, springs, and page transitions, straight from HEEx with (almost) no JavaScript.**
 
-**[▶ Live demo](https://live-animate-demo.fly.dev)** · [Documentation](https://hexdocs.pm/live_animate) · [Hex](https://hex.pm/packages/live_animate)
+**[▶ Live demo](https://liveanimate.fly.dev)** · [Documentation](https://hexdocs.pm/live_animate) · [Hex](https://hex.pm/packages/live_animate)
 
 ![LiveAnimate — entrance, exit, and gesture animations](https://raw.githubusercontent.com/lucaspaulii/live_animate/main/docs/hero.gif)
 

@@ -1,14 +1,14 @@
 # Fly.io config for the LiveAnimate demo.
-# Deploy: `fly apps create live-animate-demo` (once), set SECRET_KEY_BASE (see
+# Deploy: `fly apps create liveanimate` (once), set SECRET_KEY_BASE (see
 # README/notes), then `fly deploy`. Scales to zero when idle (near-zero cost),
 # cold-starts on the next request.
-app = "live-animate-demo"
+app = "liveanimate"
 primary_region = "gru" # São Paulo — change to your nearest region (`fly platform regions`)
 
 [build]
 
 [env]
-  PHX_HOST = "live-animate-demo.fly.dev"
+  PHX_HOST = "liveanimate.fly.dev"
   PORT = "8080"
   PHX_SERVER = "true"
 
