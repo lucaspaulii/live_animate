@@ -26,6 +26,11 @@ defmodule DevWeb.AppWeb.Router do
     live "/transitions/slide-right", TransitionDemo.SlideRight
     live "/transitions/slide-up", TransitionDemo.SlideUp
     live "/transitions/slide-down", TransitionDemo.SlideDown
+    # `once` showcase — two routes so navigation (a full reload here) remounts the
+    # sidebars; left column replays, right column plays once per session.
+    live "/once", OnceDemoLive, :page_a
+    live "/once/page-b", OnceDemoLive, :page_b
+
     live "/playground", PlaygroundLive
     live "/playground/presets", Playground.PresetsLive
     live "/playground/transitions", Playground.TransitionsLive

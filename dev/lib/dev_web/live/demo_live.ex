@@ -166,6 +166,12 @@ defmodule DevWeb.AppWeb.DemoLive do
         </div>
         <div class="flex shrink-0 gap-2">
           <.link
+            navigate="/once"
+            class="btn btn-sm gap-2 rounded-full border-base-300 bg-base-100 shadow-sm"
+          >
+            <.icon name="hero-sparkles" class="size-4" /> once
+          </.link>
+          <.link
             navigate="/playground"
             class="btn btn-sm gap-2 rounded-full border-base-300 bg-base-100 shadow-sm"
           >

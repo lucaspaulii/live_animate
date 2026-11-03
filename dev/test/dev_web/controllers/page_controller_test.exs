@@ -3,6 +3,7 @@ defmodule DevWeb.AppWeb.PageControllerTest do
 
   test "GET /", %{conn: conn} do
     conn = get(conn, ~p"/")
-    assert html_response(conn, 200) =~ "Peace of mind from prototype to production"
+    # `/` renders the LiveAnimate demo (DemoLive), not the default Phoenix landing.
+    assert html_response(conn, 200) =~ "LiveAnimate Demo"
   end
 end
