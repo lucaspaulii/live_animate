@@ -78,6 +78,31 @@ test.describe("Demo page loads", () => {
   });
 });
 
+test.describe("Mount entrance (animate)", () => {
+  // The entrance releases its fill with cancel() and writes nothing inline: the
+  // element must end at its CSS rest state, with no leftover `style`. (Safari
+  // could commitStyles() the first keyframe, leaving it at opacity 0 until the
+  // next LiveView patch.)
+  test("finished entrance leaves no inline style and the element visible", async ({ page }) => {
+    await page.goto("/");
+    await waitForLiveView(page);
+    await scrollTo(page, "#layout-a");
+    await page.waitForTimeout(1500);
+
+    const state = await page.locator("#layout-a").evaluate((el) => ({
+      style: el.getAttribute("style") || "",
+      opacity: getComputedStyle(el).opacity,
+      translate: getComputedStyle(el).translate,
+      animations: el.getAnimations().filter((a) => a.playState !== "finished").length,
+    }));
+
+    expect(state.style).not.toMatch(/opacity|translate|scale|rotate/);
+    expect(state.opacity).toBe("1");
+    expect(state.translate).toBe("none");
+    expect(state.animations).toBe(0);
+  });
+});
+
 test.describe("Entrance / Exit Presets (in_view)", () => {
   const PRESETS = [
     "fade", "blur", "slide-up", "slide-down", "slide-left", "slide-right",
