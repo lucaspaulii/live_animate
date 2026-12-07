@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.5
+
+### Fixed
+
+- **Entrance could leave an element invisible in Safari.** When a mount entrance
+  (`animate`) finished, LiveAnimate called `commitStyles()` before releasing the
+  fill, writing the final frame to the element's inline `style`. Safari could
+  commit the *first* keyframe instead (e.g. `translate: -30px; opacity: 0` for a
+  staggered `slide-right`), so the element stayed hidden until LiveView's next
+  patch stripped the inline style. The fill is now released with `cancel()` alone:
+  every object-form entrance ends at the identity/rest state, which is what the
+  element shows once the animation is gone, so nothing needs to be written
+  inline. A finished entrance no longer leaves a `style` attribute behind.
+
 ## 0.1.4
 
 ### Added

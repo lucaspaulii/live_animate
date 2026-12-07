@@ -387,8 +387,8 @@ const LiveAnimateHook = {
 
       // Whether the entrance resolves to a keyframe array (custom `keyframes`, or
       // an array preset like "ping"/"shake"). Array effects settle to rest via
-      // fill:"none" and must NOT be committed to inline style (see the commit block
-      // below) — committing would re-freeze an off-rest final frame.
+      // fill:"none", so there is no fill to release when they finish (see the
+      // cancel() below).
       const entranceEffect = animConfig.keyframes
         || (typeof animConfig.action === "string" ? getStylesForPreset(animConfig.action) : null);
       const entranceIsArray = Array.isArray(entranceEffect);
@@ -416,38 +416,23 @@ const LiveAnimateHook = {
         // This applies only to OBJECT-form entrances (effect → natural), which
         // run with fill:"both" and hold their final rest frame. Keyframe-ARRAY
         // entrances run with fill:"none" (see _runAnimation): they self-release to
-        // the underlying rest state, so there's no fill layer to release and
-        // nothing to commit — committing would instead re-freeze an off-rest final
-        // frame (e.g. `ping` ends at opacity:0). Hence `!entranceIsArray`.
+        // the underlying rest state, so there's no fill layer to release.
+        // Hence `!entranceIsArray`.
         //
-        // NOTE (morphdom interaction): commitStyles writes the final values to
-        // the element's inline `style`. LiveView's patcher (morphdom) strips any
-        // attribute the server's node doesn't have, and <.motion> renders no
-        // `style` unless `name` is set — so a later server re-render of THIS
-        // element removes these committed styles. That is harmless: every
-        // object-form entrance settles at the identity/rest state (naturalStyles
-        // → IDENTITY_VALUES: opacity 1, translate 0, scale 1, …), which equals the
-        // CSS default, so the element reverts to the exact same values — no visible
-        // change.
+        // The fill is released with cancel() alone; nothing is written to the
+        // element's inline `style`. Every object-form entrance settles at the
+        // identity/rest state (naturalStyles → IDENTITY_VALUES: opacity 1,
+        // translate 0, scale 1, …), which is what the element shows once the
+        // animation is gone, so there is no final frame to persist.
+        //
+        // It used to commitStyles() first. That bought nothing in the identity
+        // case, and in Safari it could commit the *first* keyframe instead of
+        // the last (e.g. `translate: -30px; opacity: 0` for a staggered
+        // `slide-right`), leaving the element invisible until LiveView's next
+        // patch stripped the inline style.
         if (entranceAnim && !loop) {
           entranceAnim.finished.then(() => {
             if (!entranceIsArray) {
-              if (entranceAnim.commitStyles) {
-                entranceAnim.commitStyles();
-              } else {
-                // Fallback for browsers without commitStyles (Safari <16.4):
-                // manually apply the final keyframe values as inline styles
-                const computed = getComputedStyle(this.el);
-                const effect = entranceAnim.effect;
-                if (effect) {
-                  const keyframes = effect.getKeyframes();
-                  const last = keyframes[keyframes.length - 1];
-                  for (const prop of Object.keys(last)) {
-                    if (prop === "offset" || prop === "easing" || prop === "composite") continue;
-                    this.el.style[prop] = computed[prop];
-                  }
-                }
-              }
               entranceAnim.cancel();
             }
 
@@ -552,7 +537,7 @@ const LiveAnimateHook = {
     // shows the element in its final state until the delay elapses, then snaps to
     // the hidden keyframe and animates — a visible flash (e.g. a staggered item
     // appended to a list). Post-finish behavior is unchanged (forwards fill still
-    // holds the final state until commitStyles releases it).
+    // holds the final state until the entrance releases it with cancel()).
     const fill = iterations === Infinity ? "none" : "both";
     const easing = resolved.easing;
 
